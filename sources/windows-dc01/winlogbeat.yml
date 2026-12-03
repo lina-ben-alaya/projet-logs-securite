@@ -1,0 +1,32 @@
+# =====================================================================
+#  Winlogbeat — DC01 (192.168.56.10)  ->  Logstash BIGDATA01:5044
+#  Emplacement : C:\Program Files\Winlogbeat\winlogbeat.yml
+#
+#  Événements retenus (journal Security) :
+#   4624  ouverture de session réussie          -> auth_success
+#   4625  échec d'ouverture de session           -> auth_failed
+#   4771  échec de pré-authentification Kerberos -> auth_failed
+#   4740  compte verrouillé                      -> account_lockout
+#   4767  compte déverrouillé                    -> account_unlock
+#   4720 / 4726  compte créé / supprimé
+#   4728 / 4732 / 4756  membre ajouté à un groupe de sécurité
+#  (4776 "validation NTLM" volontairement exclu : il doublonne 4625 et
+#   fausserait les compteurs des règles de détection.)
+# =====================================================================
+winlogbeat.event_logs:
+  - name: Security
+    event_id: 4624, 4625, 4771, 4740, 4767, 4720, 4726, 4728, 4732, 4756
+    ignore_older: 72h
+
+output.logstash:
+  hosts: ["192.168.56.30:5044"]
+
+setup.ilm.enabled: false
+setup.template.enabled: false
+
+logging.level: info
+logging.to_files: true
+logging.files:
+  path: C:\ProgramData\winlogbeat\logs
+  name: winlogbeat
+  keepfiles: 7

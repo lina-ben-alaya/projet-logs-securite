@@ -1,0 +1,28 @@
+# Fichiers temporaires Office
+~$*
+*.tmp
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Systèmes d'exploitation
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Éditeurs
+.vscode/
+.idea/
+
+# Données locales / volumes Docker (ne jamais committer)
+**/data/
+*.log
+
+# Secrets éventuels (ne jamais committer)
+.env
+*.key
+*.pem
+secrets/
