@@ -1,0 +1,308 @@
+﻿==========================================================================
+  AIDE-MÉMOIRE — COMMANDES POUR LA DÉMONSTRATION DEVANT LE JURY
+  Projet : Analyse Big Data des logs de sécurité
+==========================================================================
+
+RAPPEL DES MACHINES
+  DC01       192.168.56.10   Windows Server / Active Directory (lab.local)
+  WEB01      192.168.56.20   Ubuntu + Apache + SSH + Filebeat
+  BIGDATA01  192.168.56.30   Docker : Logstash, Kafka, Spark, Cassandra, Elasticsearch, Kibana
+  KALI       192.168.56.50   Poste de test (attaques contrôlées)
+  Kibana     http://192.168.56.30:5601   (tableau de bord « SOC — Sécurité du laboratoire »)
+
+ASTUCE : toujours vérifier l'invite AVANT de taper une commande
+  PS C:\...>              = ton PC Windows
+  etudiant@bigdata01:~$   = BIGDATA01
+  etudiant@web01:~$       = WEB01
+  etudiant㉿kali          = KALI
+  PS C:\Users\Administrateur> (dans la VM DC01) = DC01
+
+Les mots de passe ne sont PAS écrits ici : tape-les quand ils sont demandés.
+
+
+==========================================================================
+  0. PRÉPARATION (15 MIN AVANT LE PASSAGE)
+==========================================================================
+
+--- Ordre de démarrage des VM : DC01, puis WEB01, puis BIGDATA01, puis KALI
+
+--- PC (PowerShell) : se connecter à BIGDATA01
+ssh etudiant@192.168.56.30
+
+--- BIGDATA01 : démarrer la pile et vérifier
+cd ~/bigdata
+docker compose up -d
+docker compose ps
+    -> kafka, cassandra, elasticsearch : "Up (healthy)"
+    -> logstash, kibana, spark         : "Up"
+
+--- À FAIRE UNE SEULE FOIS : envoyer la nouvelle version de run_job.sh
+    (option -T ajoutée, nécessaire pour le lancement en arrière-plan)
+    Sur le PC (PowerShell) :
+scp "$env:USERPROFILE\Desktop\projet-logs-securite\bigdata\run_job.sh" etudiant@192.168.56.30:~/bigdata/run_job.sh
+
+--- BIGDATA01 : lancer Spark en arrière-plan (survit à la fermeture du SSH)
+cd ~/bigdata && nohup bash run_job.sh > ~/spark.log 2>&1 &
+
+--- BIGDATA01 : attendre le démarrage (Ctrl+C arrête seulement l'affichage)
+tail -f ~/spark.log | grep -E --line-buffered "Pipeline|batch|ALERTE|Error"
+    -> attendre "Pipeline démarré" puis "[events] batch 0"
+
+--- WEB01 : vérifier Filebeat
+sudo systemctl status filebeat --no-pager
+
+--- DC01 (PowerShell admin) : vérifier Winlogbeat
+Get-Service winlogbeat
+
+--- Navigateur du PC : ouvrir Kibana
+http://192.168.56.30:5601
+    -> Tableaux de bord > SOC — Sécurité du laboratoire
+    -> période "15 dernières minutes", actualisation toutes les 10 s
+
+--- Fenêtres à garder ouvertes côte à côte pendant la démo
+  1) Terminal KALI                       (lancer les tests)
+  2) SSH WEB01 :  sudo tail -f /var/log/auth.log /var/log/apache2/access.log
+  3) SSH BIGDATA01 :  tail -f ~/spark.log | grep -E --line-buffered "batch|ALERTE"
+  4) Kibana (tableau de bord SOC)
+
+
+==========================================================================
+  1. TESTS T1 À T7 (section 8 du cahier des charges)
+==========================================================================
+Toutes les vérifications "BIGDATA01" se tapent depuis ~/bigdata
+(cd ~/bigdata). $(date -u +%F) = la date du jour en UTC, calculée
+automatiquement.
+
+--------------------------------------------------------------------------
+T1 — ACCÈS WEB
+--------------------------------------------------------------------------
+[KALI]
+for p in / /produits.html /contact.html /login.html; do curl -s -o /dev/null -w "GET $p -> %{http_code}\n" http://192.168.56.20$p; done
+
+[BIGDATA01] (attendre ~20 s)
+docker compose exec cassandra cqlsh -e "SELECT event_time, adresse_ip, url, http_status FROM security_logs.events_by_type_day WHERE type_evenement='http_request' AND day='$(date -u +%F)' LIMIT 5;"
+
+[Kibana] recherche :  type_evenement : "http_request"
+
+--------------------------------------------------------------------------
+T2 — ERREUR HTTP 404
+--------------------------------------------------------------------------
+[KALI]
+curl -s -o /dev/null -w "%{http_code}\n" http://192.168.56.20/page-inexistante-jury
+
+[BIGDATA01]
+docker compose exec cassandra cqlsh -e "SELECT event_time, url, http_status, severite FROM security_logs.events_by_type_day WHERE type_evenement='http_client_error' AND day='$(date -u +%F)' LIMIT 5;"
+
+[Kibana] recherche :  http_status : 404
+
+--------------------------------------------------------------------------
+T3 — ÉCHEC SSH (3 tentatives, sous le seuil : pas d'alerte attendue)
+--------------------------------------------------------------------------
+[KALI]
+for i in 1 2 3; do sshpass -p "Faux$i" ssh -o StrictHostKeyChecking=no -o PubkeyAuthentication=no -o PreferredAuthentications=password -o NumberOfPasswordPrompts=1 labuser@192.168.56.20 exit; echo "tentative $i"; done
+
+[WEB01]
+sudo grep "Failed password" /var/log/auth.log | tail -n 3
+
+[BIGDATA01]
+docker compose exec cassandra cqlsh -e "SELECT event_time, utilisateur, adresse_ip FROM security_logs.events_by_type_day WHERE type_evenement='ssh_failed' AND day='$(date -u +%F)';"
+
+--------------------------------------------------------------------------
+T4 — ÉCHEC D'AUTHENTIFICATION ACTIVE DIRECTORY (2 échecs sur alice)
+--------------------------------------------------------------------------
+[KALI]
+for i in 1 2; do smbclient -L //192.168.56.10 -U "LAB/alice%Faux$i" -m SMB3 > /dev/null 2>&1; echo "échec $i"; done
+
+[DC01] (PowerShell)
+Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4625} -MaxEvents 3 | Format-List TimeCreated, Id, Message
+
+[BIGDATA01]
+docker compose exec cassandra cqlsh -e "SELECT event_time, utilisateur, event_code, adresse_ip FROM security_logs.events_by_type_day WHERE type_evenement='auth_failed' AND day='$(date -u +%F)';"
+
+--------------------------------------------------------------------------
+T5 — SUCCÈS D'AUTHENTIFICATION AD (différencié de l'échec)
+--------------------------------------------------------------------------
+[KALI] (taper le VRAI mot de passe d'alice quand il est demandé)
+smbclient -L //192.168.56.10 -U "LAB/alice" -m SMB3 2>/dev/null
+
+[BIGDATA01] (on voit les 4625 auth_failed ET le 4624 auth_success)
+docker compose exec cassandra cqlsh -e "SELECT event_time, utilisateur, event_code, type_evenement FROM security_logs.events_by_host_day WHERE host='dc01' AND day='$(date -u +%F)' LIMIT 10;"
+
+--------------------------------------------------------------------------
+T6 — DÉTECTION : LES 4 RÈGLES
+--------------------------------------------------------------------------
+Après chaque test, regarder la fenêtre BIGDATA01 (spark.log) :
+"*** ALERTE ... ***" apparaît en 10 à 30 secondes.
+
+[KALI] R2 — brute force SSH (8 échecs depuis la même IP en 1 min)
+for i in 1 2 3 4 5 6 7 8; do sshpass -p "Faux$i" ssh -o StrictHostKeyChecking=no -o PubkeyAuthentication=no -o PreferredAuthentications=password -o NumberOfPasswordPrompts=1 -o ConnectTimeout=5 labuser@192.168.56.20 exit; echo "tentative $i"; done
+
+[KALI] R3 — pic d'erreurs HTTP (30 URL inexistantes en 1 min)
+for i in $(seq 1 30); do curl -s -o /dev/null -w "%{http_code} " http://192.168.56.20/admin-test-$i.php; done; echo
+
+[KALI] R4 — succès après échecs (3 échecs puis 1 succès pour bob, en 5 min)
+for i in 1 2 3; do smbclient -L //192.168.56.10 -U "LAB/bob%Faux$i" -m SMB3 > /dev/null 2>&1; echo "échec $i"; done
+smbclient -L //192.168.56.10 -U "LAB/bob" -m SMB3 2>/dev/null
+    (taper le VRAI mot de passe de bob, la liste des partages doit s'afficher)
+
+[KALI] R1 — brute force AD (6 échecs pour charlie en 2 min) -> verrouille charlie
+for i in 1 2 3 4 5 6; do smbclient -L //192.168.56.10 -U "LAB/charlie%Faux$i" -m SMB3 > /dev/null 2>&1; echo "échec $i"; done
+
+[DC01] déverrouiller charlie APRÈS le test R1
+Unlock-ADAccount charlie
+
+[BIGDATA01] les alertes dans Cassandra
+docker compose exec cassandra cqlsh -e "SELECT alert_time, regle, severite, cle, nb_evenements, details FROM security_logs.alerts_by_day WHERE day='$(date -u +%F)';"
+
+[BIGDATA01] historique d'une règle
+docker compose exec cassandra cqlsh -e "SELECT alert_time, cle, nb_evenements FROM security_logs.alerts_by_rule WHERE regle='R2_SSH_BRUTE_FORCE';"
+
+[BIGDATA01] le verrouillage de charlie (4740)
+docker compose exec cassandra cqlsh -e "SELECT event_time, utilisateur, event_code, severite FROM security_logs.events_by_type_day WHERE type_evenement='account_lockout' AND day='$(date -u +%F)';"
+
+[BIGDATA01] les alertes dans Elasticsearch
+curl -s "localhost:9200/security-alerts/_search?size=10&_source=regle,cle,nb_evenements,severite&pretty" | grep -E '"regle"|"cle"'
+
+[Kibana] panneau "Liste des alertes (SOC)" et "Alertes par règle"
+
+--------------------------------------------------------------------------
+T7 — PERSISTANCE (redémarrage sans perte)
+--------------------------------------------------------------------------
+[BIGDATA01] 1) noter le nombre AVANT
+docker compose exec cassandra cqlsh -e "SELECT count(*) FROM security_logs.events_by_source_day WHERE source='apache_access' AND day='$(date -u +%F)';"
+
+[BIGDATA01] 2) arrêter Spark (le redémarrage du conteneur coupe le job)
+docker compose restart spark
+
+[KALI] 3) générer 10 accès PENDANT l'arrêt
+for i in $(seq 1 10); do curl -s -o /dev/null http://192.168.56.20/pendant-arret-$i; done
+
+[BIGDATA01] 4) redémarrer toute la pile, puis relancer Spark
+docker compose restart
+docker compose ps
+cd ~/bigdata && nohup bash run_job.sh > ~/spark.log 2>&1 &
+tail -f ~/spark.log | grep -E --line-buffered "Pipeline|batch"
+
+[BIGDATA01] 5) vérifier APRÈS : le compteur a augmenté de 10, rien n'est perdu
+docker compose exec cassandra cqlsh -e "SELECT count(*) FROM security_logs.events_by_source_day WHERE source='apache_access' AND day='$(date -u +%F)';"
+docker compose exec cassandra cqlsh -e "SELECT event_time, url FROM security_logs.events_by_source_day WHERE source='apache_access' AND day='$(date -u +%F)' LIMIT 12;"
+    -> on doit voir /pendant-arret-1 ... /pendant-arret-10
+
+
+==========================================================================
+  2. MONTRER CHAQUE COMPOSANT (si le jury pose une question précise)
+==========================================================================
+
+--- KAFKA (BIGDATA01)
+docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --describe --topic security-logs
+docker compose exec kafka /opt/kafka/bin/kafka-get-offsets.sh --bootstrap-server localhost:9092 --topic security-logs
+docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic security-logs --from-beginning --max-messages 3
+    En direct (Ctrl+C pour arrêter) : messages qui arrivent avec la clé web01 / dc01
+docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic security-logs --property print.key=true
+    Rétention (7 jours = 604800000 ms)
+docker compose exec kafka /opt/kafka/bin/kafka-configs.sh --bootstrap-server localhost:9092 --entity-type topics --entity-name security-logs --describe --all | grep "retention.ms"
+
+--- LOGSTASH (BIGDATA01)
+docker compose logs --tail 20 logstash | grep -E "Pipelines running|Starting server|ERROR"
+
+--- CASSANDRA (BIGDATA01)
+docker compose exec cassandra nodetool status
+docker compose exec cassandra cqlsh -e "DESCRIBE TABLES" -k security_logs
+docker compose exec cassandra cqlsh -e "DESCRIBE TABLE security_logs.events_by_host_day" | head -22
+    Activité de web01 sur une plage horaire (adapter les heures, en UTC)
+docker compose exec cassandra cqlsh -e "SELECT event_time, type_evenement, adresse_ip, url FROM security_logs.events_by_host_day WHERE host='web01' AND day='$(date -u +%F)' AND event_time >= '$(date -u +%F) 00:00:00+0000' LIMIT 20;"
+    Limite du modèle (erreur ALLOW FILTERING attendue)
+docker compose exec cassandra cqlsh -e "SELECT * FROM security_logs.events_by_host_day WHERE utilisateur='charlie';"
+    Performance : total traité par Spark
+docker compose exec cassandra cqlsh -e "SELECT sum(nb_evenements) FROM security_logs.batch_metrics WHERE job='events';"
+
+--- SPARK (BIGDATA01)
+tail -n 30 ~/spark.log | grep -E "batch|ALERTE"
+    Analyse batch (relecture de Cassandra + agrégations, 1 à 2 min)
+bash run_job.sh analyse_batch.py 2>/dev/null | sed -n '/^=== Volume/,$p'
+    Spark UI : depuis le PC (PowerShell), puis ouvrir http://localhost:4040
+ssh -L 4040:localhost:4040 etudiant@192.168.56.30
+
+--- ELASTICSEARCH (BIGDATA01)
+curl -s localhost:9200/_cat/indices/security-*?v
+curl -s localhost:9200/security-events/_count; echo
+curl -s localhost:9200/security-events/_mapping?pretty | head -40
+
+--- RESSOURCES (BIGDATA01)
+docker stats --no-stream
+free -h
+
+--- HORLOGES
+[WEB01]  chronyc sources ; timedatectl
+[DC01]   w32tm /query /status
+
+--- AGENTS
+[WEB01]  sudo filebeat test output
+[DC01]   & "C:\Program Files\Winlogbeat\winlogbeat.exe" test output -c "C:\Program Files\Winlogbeat\winlogbeat.yml"
+
+
+==========================================================================
+  3. RECHERCHES KIBANA UTILES (barre KQL de Discover ou du tableau de bord)
+==========================================================================
+type_evenement : "auth_failed"
+type_evenement : ("auth_failed" or "ssh_failed")
+adresse_ip : "192.168.56.50"
+adresse_ip : "192.168.56.50" and type_evenement : ("auth_success" or "ssh_success")
+type_evenement : "account_lockout"
+http_status >= 400
+severite : "high" or severite : "critical"
+host : "dc01" and event_code : "4625"
+
+Investigation à montrer : dans "Top IP en échec", cliquer sur 192.168.56.50
+puis "+" (Filtrer sur cette valeur) -> tout le tableau de bord se recalcule.
+
+
+==========================================================================
+  4. EN CAS DE PROBLÈME PENDANT LA DÉMO
+==========================================================================
+
+Aucune donnée n'arrive / T1 vide
+  -> Spark tourne-t-il ?          tail -n 20 ~/spark.log
+  -> Les messages arrivent-ils ?  docker compose exec kafka /opt/kafka/bin/kafka-get-offsets.sh --bootstrap-server localhost:9092 --topic security-logs
+     (le nombre doit augmenter après un test ; sinon vérifier Filebeat / Winlogbeat)
+
+Spark arrêté ou en erreur
+  -> grep -n -E "Traceback|NoClassDef|ZipException" ~/spark.log | head
+  -> relancer : cd ~/bigdata && nohup bash run_job.sh > ~/spark.log 2>&1 &
+  -> les événements en attente restent dans Kafka : aucun n'est perdu
+
+Erreur "NoClassDefFoundError ... ZipException" (connecteur corrompu)
+  -> docker compose exec spark sh -c "rm -rf /root/.ivy2/jars /root/.ivy2/cache"
+  -> relancer Spark (retéléchargement 5 à 10 min, connexion Internet nécessaire)
+
+Un conteneur est arrêté
+  -> docker compose ps -a
+  -> docker compose logs --tail 50 <nom>      (ex : docker compose logs --tail 50 kafka)
+  -> docker compose up -d
+
+Une alerte ne se déclenche pas
+  -> les échecs doivent tomber dans la MÊME fenêtre (1 ou 2 min) : relancer le test d'un coup
+
+Compte charlie ou bob verrouillé
+  [DC01] Unlock-ADAccount charlie
+  [DC01] Unlock-ADAccount bob
+
+Kibana affiche "Aucun résultat"
+  -> vérifier la période en haut à droite (mettre "Dernières 24 heures")
+
+La commande reste bloquée sur ">" (guillemet non fermé)
+  -> Ctrl+C, puis recopier la commande
+
+Plan B si la démo en direct échoue
+  -> montrer les captures du rapport (Rapport_Projet_Analyse_Logs_Securite.pdf)
+     et expliquer la chaîne sur la diapo "Suivons une attaque en direct"
+
+
+==========================================================================
+  5. ARRÊT PROPRE APRÈS LA SOUTENANCE
+==========================================================================
+[BIGDATA01]
+cd ~/bigdata
+docker compose stop
+    (les données sont conservées ; "docker compose down -v" les EFFACERAIT)
+Puis éteindre les VM : KALI, BIGDATA01, WEB01, DC01 en dernier.

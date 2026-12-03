@@ -1,0 +1,51 @@
+# =====================================================================
+#  Filebeat — WEB01 (192.168.56.20)  ->  Logstash BIGDATA01:5044
+#  Copier dans /etc/filebeat/filebeat.yml (propriétaire root, chmod 600)
+#  Le champ fields.log_type indique à Logstash quel parseur appliquer.
+# =====================================================================
+filebeat.inputs:
+  - type: filestream
+    id: apache-access
+    paths:
+      - /var/log/apache2/access.log
+    fields:
+      log_type: apache_access
+
+  - type: filestream
+    id: apache-error
+    paths:
+      - /var/log/apache2/error.log
+    fields:
+      log_type: apache_error
+
+  - type: filestream
+    id: linux-auth
+    paths:
+      - /var/log/auth.log          # SSH, sudo, PAM
+    fields:
+      log_type: linux_auth
+
+  # Événements système pertinents (optionnel : génère plus de volume)
+  - type: filestream
+    id: linux-syslog
+    enabled: true
+    paths:
+      - /var/log/syslog
+    fields:
+      log_type: linux_syslog
+    # On ne garde que les lignes "intéressantes" pour limiter le bruit
+    include_lines: ['error', 'fail', 'denied', 'warn', 'apache2', 'systemd\[1\]: Started', 'systemd\[1\]: Stopped']
+
+output.logstash:
+  hosts: ["192.168.56.30:5044"]
+
+# Pas d'envoi direct à Elasticsearch : tout passe par Logstash -> Kafka
+setup.ilm.enabled: false
+setup.template.enabled: false
+
+logging.level: info
+logging.to_files: true
+logging.files:
+  path: /var/log/filebeat
+  name: filebeat
+  keepfiles: 7

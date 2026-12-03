@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 800" width="1500" height="800" font-family="Segoe UI, Arial, sans-serif">
+<defs><marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker></defs>
+<rect width="1500" height="800" fill="#FFFFFF"/>
+<text text-anchor="start" fill="#1E293B"><tspan x="40" y="28.808" font-size="19.5" font-weight="700">Schéma réseau du laboratoire — VMware Workstation</tspan></text>
+<ellipse cx="750.0" cy="85.0" rx="100.0" ry="35.0" fill="#FEF6E0" stroke="#D99A0B" stroke-width="2"/>
+<text text-anchor="middle" fill="#1E293B"><tspan x="750.0" y="79.5125" font-size="14.0" font-weight="700">Internet</tspan><tspan x="750.0" y="100.6375" font-size="12.5">(via la connexion du PC)</tspan></text>
+<text text-anchor="start" fill="#1E293B"><tspan x="100" y="164.778" font-size="14.5" font-weight="700">VMnet8 — NAT — 192.168.149.0/24 — carte 1 de chaque VM : accès Internet (DHCP)</tspan></text>
+<rect x="100" y="180" width="1300" height="8" rx="4" fill="#D99A0B"/>
+<rect x="100" y="520" width="1300" height="8" rx="4" fill="#3B6FD8"/>
+<rect x="100" y="270" width="230" height="170" rx="10" fill="#EEF2F7" stroke="#64748B" stroke-width="2"/>
+<text text-anchor="middle" fill="#1E293B"><tspan x="215.0" y="331.3875" font-size="14.0" font-weight="700">PC hôte</tspan><tspan x="215.0" y="352.5125" font-size="12.5">Windows 11 · VMware Workstation</tspan><tspan x="215.0" y="370.6375" font-size="12.5">carte VMnet1 : 192.168.56.1</tspan><tspan x="215.0" y="388.7625" font-size="12.5">accès Kibana :5601</tspan></text>
+<line x1="215.0" y1="440" x2="215.0" y2="520" stroke="#475569" stroke-width="1.8"/>
+<rect x="370" y="270" width="230" height="170" rx="10" fill="#E6EEFC" stroke="#3B6FD8" stroke-width="2"/>
+<text text-anchor="middle" fill="#1E293B"><tspan x="485.0" y="322.325" font-size="14.0" font-weight="700">DC01</tspan><tspan x="485.0" y="343.45" font-size="12.5">Windows Server 2022</tspan><tspan x="485.0" y="361.575" font-size="12.5">AD DS + DNS · lab.local</tspan><tspan x="485.0" y="379.7" font-size="12.5">192.168.56.10</tspan><tspan x="485.0" y="397.825" font-size="12.5">ports : 53, 88, 389, 445, 123</tspan></text>
+<line x1="485.0" y1="270" x2="485.0" y2="188" stroke="#475569" stroke-width="1.8" stroke-dasharray="6 4"/>
+<line x1="485.0" y1="440" x2="485.0" y2="520" stroke="#475569" stroke-width="1.8"/>
+<rect x="640" y="270" width="230" height="170" rx="10" fill="#E3F4F1" stroke="#2B8A7E" stroke-width="2"/>
+<text text-anchor="middle" fill="#1E293B"><tspan x="755.0" y="322.325" font-size="14.0" font-weight="700">WEB01</tspan><tspan x="755.0" y="343.45" font-size="12.5">Ubuntu Server 24.04</tspan><tspan x="755.0" y="361.575" font-size="12.5">Apache · SSH · Filebeat</tspan><tspan x="755.0" y="379.7" font-size="12.5">192.168.56.20</tspan><tspan x="755.0" y="397.825" font-size="12.5">ports : 22, 80</tspan></text>
+<line x1="755.0" y1="270" x2="755.0" y2="188" stroke="#475569" stroke-width="1.8" stroke-dasharray="6 4"/>
+<line x1="755.0" y1="440" x2="755.0" y2="520" stroke="#475569" stroke-width="1.8"/>
+<rect x="910" y="270" width="230" height="170" rx="10" fill="#F1EAFD" stroke="#8B5CF6" stroke-width="2"/>
+<text text-anchor="middle" fill="#1E293B"><tspan x="1025.0" y="313.2625" font-size="14.0" font-weight="700">BIGDATA01</tspan><tspan x="1025.0" y="334.3875" font-size="12.5">Ubuntu Server 24.04 + Docker</tspan><tspan x="1025.0" y="352.5125" font-size="12.5">Logstash · Kafka · Spark</tspan><tspan x="1025.0" y="370.6375" font-size="12.5">Cassandra · Elasticsearch · Kibana</tspan><tspan x="1025.0" y="388.7625" font-size="12.5">192.168.56.30</tspan><tspan x="1025.0" y="406.8875" font-size="12.5">ports : 22, 5044, 5601</tspan></text>
+<line x1="1025.0" y1="270" x2="1025.0" y2="188" stroke="#475569" stroke-width="1.8" stroke-dasharray="6 4"/>
+<line x1="1025.0" y1="440" x2="1025.0" y2="520" stroke="#475569" stroke-width="1.8"/>
+<rect x="1180" y="270" width="230" height="170" rx="10" fill="#FDEBDD" stroke="#E8702A" stroke-width="2"/>
+<text text-anchor="middle" fill="#1E293B"><tspan x="1295.0" y="322.325" font-size="14.0" font-weight="700">KALI</tspan><tspan x="1295.0" y="343.45" font-size="12.5">Kali Linux 2026.2</tspan><tspan x="1295.0" y="361.575" font-size="12.5">poste de test (pas un serveur)</tspan><tspan x="1295.0" y="379.7" font-size="12.5">192.168.56.50</tspan><tspan x="1295.0" y="397.825" font-size="12.5">aucun port entrant</tspan></text>
+<line x1="1295.0" y1="270" x2="1295.0" y2="188" stroke="#475569" stroke-width="1.8" stroke-dasharray="6 4"/>
+<line x1="1295.0" y1="440" x2="1295.0" y2="520" stroke="#475569" stroke-width="1.8"/>
+<line x1="750.0" y1="120" x2="750.0" y2="180" stroke="#475569" stroke-width="1.8"/>
+<text text-anchor="start" fill="#1E293B"><tspan x="100" y="552.778" font-size="14.5" font-weight="700">VMnet1 — Host-only — 192.168.56.0/24 — carte 2 de chaque VM : réseau isolé du labo (DHCP désactivé, IP fixes)</tspan></text>
+<text text-anchor="start" fill="#1E293B"><tspan x="100" y="641.653" font-size="14.5" font-weight="700">Informations réseau :</tspan><tspan x="100" y="663.503" font-size="13">• Domaine Active Directory : lab.local — DNS et source de temps (NTP) : DC01 (192.168.56.10).</tspan><tspan x="100" y="682.3530000000001" font-size="13">• Aucune passerelle sur VMnet1 : le réseau du labo est isolé ; l&#x27;accès Internet passe uniquement par la carte NAT.</tspan><tspan x="100" y="701.2030000000001" font-size="13">• Flux autorisés : WEB01 et DC01 → BIGDATA01:5044 (Filebeat / Winlogbeat) · PC hôte → BIGDATA01:5601 (Kibana)</tspan><tspan x="100" y="720.0530000000001" font-size="13">   · WEB01, BIGDATA01 → DC01:123/udp (NTP) · KALI → WEB01:22, 80 et DC01:445 (tests contrôlés).</tspan><tspan x="100" y="738.9030000000001" font-size="13">• Kafka (9092), Cassandra (9042), Elasticsearch (9200) : internes à Docker sur BIGDATA01, non exposés au réseau.</tspan></text>
+<rect x="203.4" y="470.0" width="23.2" height="20" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/><text x="215.0" y="484.5" font-size="12" text-anchor="middle" fill="#1E293B">.1</text>
+<rect x="437.1" y="219.0" width="95.8" height="20" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/><text x="485.0" y="233.5" font-size="12" text-anchor="middle" fill="#1E293B">carte 1 (NAT)</text>
+<rect x="470.1" y="470.0" width="29.799999999999997" height="20" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/><text x="485.0" y="484.5" font-size="12" text-anchor="middle" fill="#1E293B">.10</text>
+<rect x="707.1" y="219.0" width="95.8" height="20" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/><text x="755.0" y="233.5" font-size="12" text-anchor="middle" fill="#1E293B">carte 1 (NAT)</text>
+<rect x="740.1" y="470.0" width="29.799999999999997" height="20" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/><text x="755.0" y="484.5" font-size="12" text-anchor="middle" fill="#1E293B">.20</text>
+<rect x="977.1" y="219.0" width="95.8" height="20" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/><text x="1025.0" y="233.5" font-size="12" text-anchor="middle" fill="#1E293B">carte 1 (NAT)</text>
+<rect x="1010.1" y="470.0" width="29.799999999999997" height="20" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/><text x="1025.0" y="484.5" font-size="12" text-anchor="middle" fill="#1E293B">.30</text>
+<rect x="1247.1" y="219.0" width="95.8" height="20" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/><text x="1295.0" y="233.5" font-size="12" text-anchor="middle" fill="#1E293B">carte 1 (NAT)</text>
+<rect x="1280.1" y="470.0" width="29.799999999999997" height="20" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/><text x="1295.0" y="484.5" font-size="12" text-anchor="middle" fill="#1E293B">.50</text>
+</svg>
